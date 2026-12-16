@@ -1854,7 +1854,7 @@
             floating: { value: 0 },
             intro: { value: 1 },
             garlandSweep: { value: 1 },
-            pixels: { value: Math.min(window.devicePixelRatio || 1, 2) },
+            pixels: { value: renderer.getPixelRatio() },
             audio: { value: 0 },
             garland: { value: isGarland ? 1 : 0 }
           },
@@ -1964,7 +1964,7 @@
           bulbs.push({
             position: pos.toArray(),
             drift: [0, 0, 0],
-            color: tint.clone().multiplyScalar(glint ? 2.15 : 1.72).toArray(),
+            color: tint.clone().multiplyScalar(glint ? 1.58 : 1.28).toArray(),
             seed: rng(),
             size: glint ? 23 : accent ? 13.5 : 9.6 + rng() * 4.2,
             kind: glint ? 0.85 : accent ? 0.12 : 0
@@ -2071,7 +2071,7 @@
             float bulb = pow(ndv, 3.6);
             diffuseColor.a = clamp(0.38 + fresnel * 0.56 + bulb * 0.34, 0.36, 0.96);
             #ifdef USE_INSTANCING_COLOR
-              totalEmissiveRadiance += vColor * (0.22 + 0.75 * bulb);
+              totalEmissiveRadiance += vColor * (0.16 + 0.52 * bulb);
             #else
               totalEmissiveRadiance += vec3(0.30, 0.22, 0.10) * bulb;
             #endif
@@ -3242,11 +3242,13 @@
       const _trailPt = new THREE.Vector3();
       let prevFrameNow = performance.now() / 1000;
       let vortexClock = 0;
+      let introStatusShown = false;
       introStartTime = prevFrameNow;
 
       function animate() {
         requestAnimationFrame(animate);
         const now = performance.now() / 1000;
+        if (isMobile && (now - prevFrameNow) < 0.031) return;
         const dt = Math.min(0.05, Math.max(0.001, now - prevFrameNow));
         prevFrameNow = now;
         if (appMode === 'vortex') vortexClock += dt;
@@ -3268,8 +3270,10 @@
           introProgress = Math.min(1, vortexClock / introDuration);
           if (introProgress >= 1) {
             appMode = 'tree';
+            introStatusShown = false;
             setStatus(camEnabled ? '手势已就绪 · 握拳/张手/捏合' : '圣诞树已点亮 · 触摸旋转', '');
-          } else if (introProgress > 0.28) {
+          } else if (introProgress > 0.28 && !introStatusShown) {
+            introStatusShown = true;
             setStatus('金色粒子旋转攀升，正在勾勒圣诞树…', 'warning');
           }
         }
