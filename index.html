@@ -550,8 +550,8 @@
     }
 
 
-    /* ---------- Photo Manager Modal ---------- */
-    #photo-manager-modal {
+    /* ---------- Photo & Music Manager Modals ---------- */
+    #photo-manager-modal, #music-manager-modal {
       position: fixed;
       inset: 0;
       z-index: 42;
@@ -563,7 +563,7 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
-    #photo-manager-modal.open {
+    #photo-manager-modal.open, #music-manager-modal.open {
       display: flex;
     }
     .pm-card {
@@ -759,6 +759,25 @@
     </div>
   </div>
 
+  <!-- Music Manager Modal -->
+  <div id="music-manager-modal">
+    <div class="pm-card">
+      <div class="pm-header">
+        <div class="pm-title">背景音乐管理 (1/1)</div>
+        <button id="btn-mm-close" class="pm-close" aria-label="关闭">✕</button>
+      </div>
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(243,200,143,0.22);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.5;color:#fef3c7;">
+        <div style="font-size:11px;color:#cbd5e1;margin-bottom:4px;">当前曲目（每次可添加 1 首自定义音乐，保留 24 小时）</div>
+        <div id="mm-song-name" style="font-weight:600;word-break:break-all;">🎵 At Christmas · Kylie Minogue（默认）</div>
+      </div>
+      <div class="pm-actions">
+        <button id="btn-mm-add" class="pm-btn primary">+ 添加音乐</button>
+        <button id="btn-mm-reset" class="pm-btn">恢复默认</button>
+        <button id="btn-mm-done" class="pm-btn">完成</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden File Inputs -->
   <input id="input-photos" class="hidden-input" type="file" accept="image/*" multiple />
   <input id="input-music" class="hidden-input" type="file" accept="audio/*" />
@@ -820,6 +839,12 @@
       const btnPmAdd = document.getElementById('btn-pm-add');
       const btnPmReset = document.getElementById('btn-pm-reset');
       const btnPmDone = document.getElementById('btn-pm-done');
+      const musicManagerModal = document.getElementById('music-manager-modal');
+      const mmSongName = document.getElementById('mm-song-name');
+      const btnMmClose = document.getElementById('btn-mm-close');
+      const btnMmAdd = document.getElementById('btn-mm-add');
+      const btnMmReset = document.getElementById('btn-mm-reset');
+      const btnMmDone = document.getElementById('btn-mm-done');
 
       // ---------- Seeded RNG (from aurora-noel) ----------
       function mulberry32(seed) {
@@ -1265,22 +1290,62 @@
         if (autoPlay || musicPlaying) startMusic();
       }
 
+      let currentSongLabel = `${DEFAULT_SONG_TITLE}（默认）`;
+      function refreshMusicModalLabel() {
+        mmSongName.textContent = `🎵 ${currentSongLabel}`;
+      }
+
       // Restore cached custom music (if within 24 hours)
       loadCachedMedia('custom_music').then((savedMusic) => {
         if (!savedMusic || !savedMusic.blob) return;
-        musicPill.textContent = `🎵 ${savedMusic.title || '自定义音乐'}`;
+        const title = savedMusic.title || '自定义音乐';
+        currentSongLabel = `${title}（自定义）`;
+        musicPill.textContent = `🎵 ${title}`;
+        refreshMusicModalLabel();
         loadCustomAudioBlob(savedMusic.blob, false);
       });
 
-      btnUploadMusic.addEventListener('click', () => inputMusic.click());
+      btnUploadMusic.addEventListener('click', () => {
+        refreshMusicModalLabel();
+        musicManagerModal.classList.add('open');
+      });
+      btnMmClose.addEventListener('click', () => musicManagerModal.classList.remove('open'));
+      btnMmDone.addEventListener('click', () => musicManagerModal.classList.remove('open'));
+      musicManagerModal.addEventListener('click', (e) => {
+        if (e.target === musicManagerModal) musicManagerModal.classList.remove('open');
+      });
+      btnMmAdd.addEventListener('click', () => inputMusic.click());
+      btnMmReset.addEventListener('click', () => {
+        saveCachedMedia('custom_music', null);
+        if (customObjectUrl) {
+          URL.revokeObjectURL(customObjectUrl);
+          customObjectUrl = null;
+        }
+        customAudioBuffer = null;
+        usingFallbackEl = false;
+        if (fallbackAudioEl) {
+          try { fallbackAudioEl.pause(); fallbackAudioEl.removeAttribute('src'); } catch (_) {}
+        }
+        musicOffset = 0;
+        currentSongLabel = `${DEFAULT_SONG_TITLE}（默认）`;
+        musicPill.textContent = `🎵 ${DEFAULT_SONG_TITLE}`;
+        refreshMusicModalLabel();
+        if (musicPlaying) startMusic();
+        musicManagerModal.classList.remove('open');
+        showToast(`已恢复默认音乐：${DEFAULT_SONG_TITLE}`);
+      });
+
       inputMusic.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         unlockAudioCtxSync();
         const title = file.name.replace(/\.[^.]+$/, '') || '自定义音乐';
+        currentSongLabel = `${title}（自定义）`;
         musicPill.textContent = `🎵 ${title}`;
+        refreshMusicModalLabel();
         saveCachedMedia('custom_music', { blob: file, title });
         loadCustomAudioBlob(file, true);
+        musicManagerModal.classList.remove('open');
         showToast(`已切换为：${title}（保留24小时）`);
         inputMusic.value = '';
       });
